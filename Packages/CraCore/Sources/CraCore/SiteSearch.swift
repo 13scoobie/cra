@@ -216,16 +216,24 @@ extension ChromiumSearchEngine {
     /// added on the settings page, not the sites Chromium picks up while browsing or the starter
     /// pack. Before the profile's Web Data can be read, Cra's own list stands in.
     public static func spaceChoices(among engines: [ChromiumSearchEngine]) -> [ChromiumSearchEngine] {
-        let picked = engines.filter { $0.starterPackID == 0 && $0.isActive != 2 && ($0.isBuiltIn || !$0.safeForAutoreplace) }
+        let picked = choices(among: engines)
         return picked.isEmpty ? SearchEngine.allCases.map { ChromiumSearchEngine($0) } : withCrasOwn(picked)
     }
 
-    /// Settings ▸ Profiles' Search engine menu: the profile's built-in engines, then the ones Cra adds that Chromium's
-    /// list lacks (Startpage), and the current engine first when it is none of those.
-    public static func settingsChoices(builtIn: [ChromiumSearchEngine], current: ChromiumSearchEngine) -> [ChromiumSearchEngine] {
-        var list = withCrasOwn(builtIn)
+    /// Settings ▸ General and ▸ Profiles' Search engine menu: the same engines a space's menu offers (built-in ones
+    /// and those the user added on the settings page, then Startpage), with the current engine first when it is none
+    /// of those (an engine since removed, or one only an older Cra setting knew).
+    public static func settingsChoices(among engines: [ChromiumSearchEngine], current: ChromiumSearchEngine) -> [ChromiumSearchEngine] {
+        var list = withCrasOwn(choices(among: engines))
         if !list.contains(where: { $0.keyword == current.keyword }) { list.insert(current, at: 0) }
         return list
+    }
+
+    /// The rows a person can pick as a default: Chromium's built-in engines and those the user added or edited on the
+    /// settings page, not the sites Chromium picks up while browsing (still `safeForAutoreplace`), the starter pack,
+    /// or an engine turned off there.
+    private static func choices(among engines: [ChromiumSearchEngine]) -> [ChromiumSearchEngine] {
+        engines.filter { $0.starterPackID == 0 && $0.isActive != 2 && ($0.isBuiltIn || !$0.safeForAutoreplace) }
     }
 
     /// `engines` and then Cra's own additions (SearchEngine.beyondChromium) that aren't among them already, by keyword

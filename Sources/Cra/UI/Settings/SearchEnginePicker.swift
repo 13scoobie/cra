@@ -1,8 +1,9 @@
+import AppKit
 import SwiftUI
 
 /// Chromium's default search engine, the one chrome://settings/searchEngines sets (Arc: Settings ▸
-/// Profiles ▸ Default Search Engine, beside "Search Settings"): its built-in engines and whichever is
-/// the default. The page adds, edits and removes the rest.
+/// Profiles ▸ Default Search Engine, beside "Search Settings"): its built-in engines, the custom
+/// ones the user added there, Startpage, and whichever is the default. The page adds, edits and removes them.
 struct SearchEnginePicker: View {
     let store: SidebarStore
     /// The profile whose card this is (nil is Default): the pick is that profile's own, as in Arc (#1057).
@@ -24,11 +25,8 @@ struct SearchEnginePicker: View {
                 .help(token.map { "Kagi private session link \(KagiSessionLink.masked($0))" } ?? "Add a Kagi private session link…")
                 .accessibilityLabel("Kagi Private Session Link")
             }
-            Picker("Search engine", selection: Binding(get: { selected }, set: pick)) {
-                ForEach(engines, id: \.keyword) { Text($0.name).tag($0.keyword) }
-            }
-            .labelsHidden()
-            .fixedSize()
+            SearchEngineMenu(engines: engines, selected: selected, pick: pick)
+                .fixedSize()
         }
         .onAppear(perform: reload)
         .onChange(of: profileID) { reload() }
@@ -38,9 +36,9 @@ struct SearchEnginePicker: View {
         let path = store.profilePath(profile: profileID)
         let current = SearchEngines.shared.defaultEngine(profilePath: path, legacy: store.settings.searchEngine)
         // A profile that never loaded has no list of its own yet: Default's built-in engines are the same ones.
-        var list = SearchEngines.shared.keywords(profilePath: path).filter(\.isBuiltIn)
-        if list.isEmpty { list = SearchEngines.shared.keywords(profilePath: nil).filter(\.isBuiltIn) }
-        engines = ChromiumSearchEngine.settingsChoices(builtIn: list, current: current)
+        var rows = SearchEngines.shared.keywords(profilePath: path)
+        if rows.isEmpty { rows = SearchEngines.shared.keywords(profilePath: nil).filter(\.isBuiltIn) }
+        engines = ChromiumSearchEngine.settingsChoices(among: rows, current: current)
         selected = current.keyword
         self.current = current
     }
@@ -50,6 +48,50 @@ struct SearchEnginePicker: View {
         SearchEngines.shared.setDefault(engine, profileID: profileID, store: store)
         selected = keyword
         reload()
+    }
+
+    /// The Search engine row's pop-up, an NSPopUpButton so a profile's engines stay a plain macOS menu and a
+    /// scenario can read its items (as Settings ▸ General's Web engine menu is).
+    private struct SearchEngineMenu: NSViewRepresentable {
+        let engines: [ChromiumSearchEngine]
+        let selected: String
+        let pick: (String) -> Void
+
+        func makeCoordinator() -> Coordinator { Coordinator(pick: pick) }
+
+        func makeNSView(context: Context) -> NSPopUpButton {
+            let button = NSPopUpButton(frame: .zero, pullsDown: false)
+            button.setAccessibilityLabel("Search engine")
+            button.target = context.coordinator
+            button.action = #selector(Coordinator.choose(_:))
+            return button
+        }
+
+        func updateNSView(_ button: NSPopUpButton, context: Context) {
+            context.coordinator.pick = pick
+            let shown = button.itemArray.map { ($0.title, $0.representedObject as? String ?? "") }
+            if shown.map(\.0) != engines.map(\.name) || shown.map(\.1) != engines.map(\.keyword) {
+                button.removeAllItems()
+                for engine in engines {
+                    button.addItem(withTitle: engine.name)
+                    button.lastItem?.representedObject = engine.keyword
+                }
+            }
+            if let index = engines.firstIndex(where: { $0.keyword == selected }), button.indexOfSelectedItem != index {
+                button.selectItem(at: index)
+            }
+            button.isEnabled = context.environment.isEnabled
+        }
+
+        final class Coordinator: NSObject {
+            var pick: (String) -> Void
+
+            init(pick: @escaping (String) -> Void) { self.pick = pick }
+
+            @objc func choose(_ sender: NSPopUpButton) {
+                if let keyword = sender.selectedItem?.representedObject as? String { pick(keyword) }
+            }
+        }
     }
 
     /// The link from kagi.com ▸ Settings ▸ Account, in a field that doesn't show it, with Remove once one is set.

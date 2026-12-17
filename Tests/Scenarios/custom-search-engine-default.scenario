@@ -1,0 +1,30 @@
+# A search engine added on chrome://settings/searchEngines (Kagi here, shortcut k) is offered by Settings ▸ General
+# and Settings ▸ Profiles' Search engine menus, as it is by a space's Search Engine menu. Picked there, typed searches
+# go to it, and the pick lasts a relaunch as Chromium's default.
+budget rss=700 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"searchSuggestions":false}
+cra://open?url=chrome%3A%2F%2Fsettings%2FsearchEngines
+expect-log loaded settings \(HTTP 200\)
+wait 2
+cra://debug?cdp=Runtime.evaluate&params=%7B%22expression%22%3A%22chrome.send%28%27searchEngineEditStarted%27%2C%5Bnull%5D%29%3Bchrome.send%28%27searchEngineEditCompleted%27%2C%5B%27Kagi%27%2C%27k%27%2C%27https%3A%2F%2Fkagi.com%2Fsearch%3Fq%3D%25s%27%5D%29%3B%20%27saved%27%22%2C%22returnByValue%22%3Atrue%7D
+expect-log Cra cdp Runtime.evaluate.*saved
+wait 1
+cra://action/settings
+wait 1
+cra://debug?settingsPane=general
+wait 1
+cra://debug?searchEngineMenu=general
+expect-log search engine general: menu Google, items .*Kagi.*Startpage$
+cra://debug?searchEngineMenu=general&pick=Kagi
+wait 1
+cra://debug?suggest=cra%20kagi
+expect-log Cra suggest cra kagi .*search=https://kagi\.com/search\?q=cra%20kagi
+cra://debug?settingsPane=profiles
+wait 1
+cra://debug?searchEngineMenu=profiles
+expect-log search engine profiles: menu Kagi, items .*Kagi.*Startpage$
+relaunch
+wait 3
+cra://debug?suggest=cra%20relaunched
+expect-log Cra suggest cra relaunched .*search=https://kagi\.com/search\?q=cra%20relaunched
+reject-log fault:

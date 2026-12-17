@@ -19,20 +19,20 @@ struct StartpageSearchTests {
 
     @Test func settingsOffersStartpageAfterTheBuiltInEngines() {
         let builtIn = [E.google, E.duck]
-        let list = ChromiumSearchEngine.settingsChoices(builtIn: builtIn, current: E.google)
+        let list = ChromiumSearchEngine.settingsChoices(among: builtIn, current: E.google)
         #expect(list.map(\.keyword) == ["google.com", "duckduckgo.com", "startpage.com"])
         // Picked, it stays in its place rather than being put first as an unknown current engine.
-        let picked = ChromiumSearchEngine.settingsChoices(builtIn: builtIn, current: ChromiumSearchEngine(.startpage))
+        let picked = ChromiumSearchEngine.settingsChoices(among: builtIn, current: ChromiumSearchEngine(.startpage))
         #expect(picked.map(\.keyword) == ["google.com", "duckduckgo.com", "startpage.com"])
         // An engine the menu doesn't otherwise have (Kagi from an older setting) still leads it.
-        let kagi = ChromiumSearchEngine.settingsChoices(builtIn: builtIn, current: ChromiumSearchEngine(.kagi))
+        let kagi = ChromiumSearchEngine.settingsChoices(among: builtIn, current: ChromiumSearchEngine(.kagi))
         #expect(kagi.map(\.keyword) == ["kagi.com", "google.com", "duckduckgo.com", "startpage.com"])
     }
 
     @Test func aStartpageTheUserAddedIsNotOfferedTwice() {
         let own = ChromiumSearchEngine(id: 40, name: "SP", keyword: "sp", url: "https://startpage.com/do/search?q={searchTerms}",
                                        prepopulateID: 0, safeForAutoreplace: false, isActive: 0)
-        #expect(ChromiumSearchEngine.settingsChoices(builtIn: [E.google, own], current: E.google).map(\.keyword) == ["google.com", "sp"])
+        #expect(ChromiumSearchEngine.settingsChoices(among: [E.google, own], current: E.google).map(\.keyword) == ["google.com", "sp"])
         #expect(ChromiumSearchEngine.spaceChoices(among: [E.google, own]).map(\.keyword) == ["google.com", "sp"])
     }
 

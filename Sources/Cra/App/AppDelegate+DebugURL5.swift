@@ -413,6 +413,25 @@ extension AppDelegate {
                 + "menu \(menu?.titleOfSelectedItem ?? "none")" + (items.map { ", items " + $0.joined(separator: ",") } ?? ""))
             return true
         }
+        // searchEngineMenu=<label>[&pick=<title>]: Settings ▸ General or Profiles' Search engine menu, "search engine
+        // <label>: menu <selected>, items <titles>"; with pick, that item is chosen as a click in the open menu would.
+        if let label = dict["searchEngineMenu"] {
+            func views(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
+            let menu = settingsWindow?.contentView.flatMap { root in
+                views(root).compactMap { $0 as? NSPopUpButton }.first { menu in
+                    menu.accessibilityLabel() == "Search engine"
+                        || (menu.itemArray.contains { $0.title == "DuckDuckGo" }
+                            && menu.itemArray.contains { $0.title == "Startpage" })
+                }
+            }
+            if let pick = dict["pick"], let menu, let item = menu.item(withTitle: pick) {
+                menu.select(item)
+                if let action = menu.action { NSApp.sendAction(action, to: menu.target, from: menu) }
+            }
+            let items = menu?.itemArray.map(\.title) ?? []
+            CraLog.note("search engine \(label): menu \(menu?.titleOfSelectedItem ?? "none"), items \(items.joined(separator: ","))")
+            return true
+        }
         // The protected video prompt of a mixed site's page: state, Once, Always, close, row.
         if let step = dict["protectedVideo"] { main.debugProtectedVideo(step, label: dict["step"] ?? ""); return true }
         // Script in Cra's isolated world of the focused page: "Cra isolatedJS → <result>" on stdout.
